@@ -1,6 +1,6 @@
 
 import os
-
+from ai_router import get_ai_reply
 def get_ai_reply(message):
     mode = os.getenv("AI_MODE", "cloud").lower()
 
