@@ -57,6 +57,8 @@ from database import get_conversations
 
 @app.route("/memory", methods=["GET"])
 def memory():
+    if not require_api_key():
+        return jsonify({"error": "Unauthorized"}), 401    
     try:
         conversations = get_conversations()
 
