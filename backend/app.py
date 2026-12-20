@@ -43,6 +43,24 @@ def database_test():
             "database": "error",
             "saved": False
         }), 500
+     
+from database import get_conversations
+
+@app.route("/memory", methods=["GET"])
+def memory():
+    try:
+        conversations = get_conversations()
+
+        return jsonify({
+            "status": "success",
+            "total": len(conversations),
+            "conversations": conversations
+        })
+    except Exception:
+        app.logger.exception("Memory read failed")
+        return jsonify({
+            "error": "Memory unavailable"
+        }), 500
         
 @app.route("/chat", methods=["POST"])
 def chat():
