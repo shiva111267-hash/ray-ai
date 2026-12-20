@@ -170,6 +170,13 @@ def storage_upload():
     try:
         result = save_file(uploaded_file)
 
+save_file_metadata(
+    result["file_id"],
+    result["filename"],
+    result["category"],
+    result["size_bytes"]
+)
+
         return jsonify({
             "status": "success",
             "storage": "RAY CLOUD",
