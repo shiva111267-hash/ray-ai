@@ -38,7 +38,26 @@ def save_file(file):
     stored_name = file_id + extension
     destination = folder / stored_name
 
-    file.save(destination)
+    size = 0
+
+try:
+    with destination.open("wb") as output:
+        while True:
+            chunk = file.stream.read(1024 * 1024)
+
+            if not chunk:
+                break
+
+            size += len(chunk)
+
+            if size > MAX_FILE_SIZE:
+                raise ValueError("File exceeds 20 MB limit")
+
+            output.write(chunk)
+
+except Exception:
+    destination.unlink(missing_ok=True)
+    raise
 
     return {
         "file_id": file_id,
