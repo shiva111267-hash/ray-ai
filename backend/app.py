@@ -9,7 +9,10 @@ from ai_router import get_ai_reply
 from database import (
     initialize_database,
     save_conversation,
-    get_conversations
+    get_conversations,
+    save_file_metadata,
+    get_files,
+    delete_file_metadata
 )
 from storage import (
     initialize_storage,
