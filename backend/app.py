@@ -11,8 +11,7 @@ from database import (
     save_conversation,
     get_conversations,
     save_file_metadata,
-    get_files,
-    delete_file_metadata
+    get_files
 )
 from storage import (
     initialize_storage,
@@ -22,13 +21,14 @@ from storage import (
 
 app = Flask(__name__)
 
-# Maximum request size: 21 MB
 app.config["MAX_CONTENT_LENGTH"] = 21 * 1024 * 1024
 
 CORS(app)
 
+# -------------------------
+# SECURITY
+# -------------------------
 
-# API SECURITY
 def require_api_key():
     expected_key = os.getenv("RAY_API_KEY")
     provided_key = request.headers.get("Authorization", "")
@@ -39,24 +39,33 @@ def require_api_key():
     return provided_key == f"Bearer {expected_key}"
 
 
+# -------------------------
 # INITIALIZATION
+# -------------------------
+
 initialize_database()
 initialize_storage()
 
 
+# -------------------------
 # HOME
-@app.route("/", methods=["GET"])
+# -------------------------
+
+@app.route("/")
 def home():
     return jsonify({
         "project": "RAY AI",
-        "version": "4.0",
+        "version": "7.0",
         "status": "Backend Online",
         "system": "RAY CLOUD"
     })
 
 
-# HEALTH CHECK
-@app.route("/health", methods=["GET"])
+# -------------------------
+# HEALTH
+# -------------------------
+
+@app.route("/health")
 def health():
     return jsonify({
         "status": "healthy",
@@ -66,7 +75,10 @@ def health():
     })
 
 
+# -------------------------
 # DATABASE TEST
+# -------------------------
+
 @app.route("/database-test", methods=["POST"])
 def database_test():
 
@@ -86,10 +98,16 @@ def database_test():
 
     except Exception:
         app.logger.exception("Database test failed")
-        return jsonify({"error": "Database error"}), 500
+        return jsonify({
+            "database": "error",
+            "saved": False
+        }), 500
 
 
+# -------------------------
 # AI MEMORY
+# -------------------------
+
 @app.route("/memory", methods=["GET"])
 def memory():
 
@@ -107,10 +125,15 @@ def memory():
 
     except Exception:
         app.logger.exception("Memory read failed")
-        return jsonify({"error": "Memory unavailable"}), 500
+        return jsonify({
+            "error": "Memory unavailable"
+        }), 500
 
 
+# -------------------------
 # AI CHAT
+# -------------------------
+
 @app.route("/chat", methods=["POST"])
 def chat():
 
@@ -120,10 +143,13 @@ def chat():
     data = request.get_json(silent=True) or {}
     message = data.get("message", "")
 
-    if not isinstance(message, str) or not message.strip():
-        return jsonify({"error": "Message required"}), 400
+    if not isinstance(message, str):
+        return jsonify({"error": "Message must be text"}), 400
 
     message = message.strip()
+
+    if not message:
+        return jsonify({"error": "Message required"}), 400
 
     if len(message) > 10000:
         return jsonify({"error": "Message too long"}), 400
@@ -134,7 +160,7 @@ def chat():
 
         return jsonify({
             "project": "RAY AI",
-            "version": "4.0",
+            "version": "7.0",
             "reply": reply
         })
 
@@ -145,61 +171,34 @@ def chat():
         }), 503
 
 
+# -------------------------
 # STORAGE STATUS
+# -------------------------
+
 @app.route("/storage/status", methods=["GET"])
 def storage_status():
 
     if not require_api_key():
         return jsonify({"error": "Unauthorized"}), 401
 
-    return jsonify(get_storage_status())
-
-
-# SECURE FILE UPLOAD
-@app.route("/storage/upload", methods=["POST"])
-def storage_upload():
-
-    if not require_api_key():
-        return jsonify({"error": "Unauthorized"}), 401
-
-    uploaded_file = request.files.get("file")
-
-    if not uploaded_file:
-        return jsonify({"error": "File required"}), 400
-
     try:
-        result = save_file(uploaded_file)
+        status = get_storage_status()
 
-save_file_metadata(
-    result["file_id"],
-    result["filename"],
-    result["category"],
-    result["size_bytes"]
-)
+        # Do not expose internal server paths.
+        status.pop("local_path", None)
 
-        return jsonify({
-            "status": "success",
-            "storage": "RAY CLOUD",
-            "file": result
-        }), 201
-
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
+        return jsonify(status)
 
     except Exception:
-        app.logger.exception("File upload failed")
-        return jsonify({"error": "Upload failed"}), 500
+        app.logger.exception("Storage status failed")
+        return jsonify({
+            "error": "Storage unavailable"
+        }), 500
 
 
-# UPLOAD SIZE ERROR
-@app.errorhandler(RequestEntityTooLarge)
-def handle_large_file(error):
-    return jsonify({
-        "error": "Request too large",
-        "maximum_file_size": "20 MB"
-    }), 413
-
-
+# -------------------------
+# STORAGE UPLOAD
+# -------------------------
 
 @app.route("/storage/upload", methods=["POST"])
 def storage_upload():
@@ -235,11 +234,68 @@ def storage_upload():
 
     except Exception:
         app.logger.exception("File upload failed")
-        return jsonify({"error": "Upload failed"}), 500
+        return jsonify({
+            "error": "Upload failed"
+        }), 500
 
-        
+
+# -------------------------
+# STORAGE FILE LIST
+# -------------------------
+
+@app.route("/storage/files", methods=["GET"])
+def storage_files():
+
+    if not require_api_key():
+        return jsonify({"error": "Unauthorized"}), 401
+
+    try:
+        files = get_files()
+
+        return jsonify({
+            "status": "success",
+            "total": len(files),
+            "files": files
+        })
+
+    except Exception:
+        app.logger.exception("File listing failed")
+        return jsonify({
+            "error": "Could not list files"
+        }), 500
+
+
+# -------------------------
+# ERROR HANDLERS
+# -------------------------
+
+@app.errorhandler(RequestEntityTooLarge)
+def file_too_large(error):
+    return jsonify({
+        "error": "Request exceeds 21 MB limit"
+    }), 413
+
+
+@app.errorhandler(404)
+def not_found(error):
+    return jsonify({
+        "error": "Endpoint not found"
+    }), 404
+
+
+@app.errorhandler(500)
+def server_error(error):
+    return jsonify({
+        "error": "Internal server error"
+    }), 500
+
+
+# -------------------------
+# LOCAL START
+# -------------------------
+
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
-        port=int(os.environ.get("PORT", 10000))
+        port=int(os.getenv("PORT", "10000"))
     )
