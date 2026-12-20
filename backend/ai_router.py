@@ -1,14 +1,43 @@
 
 import os
+import requests
+
+TIMEOUT = 30
+
+PROVIDERS = [
+    {
+        "name": "provider_a",
+        "url": os.getenv("AI_PROVIDER_A_URL"),
+        "key": os.getenv("AI_PROVIDER_A_KEY"),
+        "model": os.getenv("AI_PROVIDER_A_MODEL"),
+    },
+    {
+        "name": "provider_b",
+        "url": os.getenv("AI_PROVIDER_B_URL"),
+        "key": os.getenv("AI_PROVIDER_B_KEY"),
+        "model": os.getenv("AI_PROVIDER_B_MODEL"),
+    },
+    {
+        "name": "provider_c",
+        "url": os.getenv("AI_PROVIDER_C_URL"),
+        "key": os.getenv("AI_PROVIDER_C_KEY"),
+        "model": os.getenv("AI_PROVIDER_C_MODEL"),
+    },
+]
+
 
 def get_engine_status():
-    mode = os.getenv("AI_MODE", "hybrid").lower()
+    configured = [
+        p["name"] for p in PROVIDERS
+        if p["url"] and p["key"] and p["model"]
+    ]
+
     return {
-        "mode": mode,
-        "cloud_configured": False,
-        "local_configured": False,
-        "real_ai_connected": False
+        "mode": "automatic_multi_provider",
+        "configured_providers": configured,
+        "real_ai_connected": bool(configured)
     }
+
 
 def get_ai_reply(message):
     message = message.strip()
@@ -16,35 +45,47 @@ def get_ai_reply(message):
     if not message:
         raise ValueError("Message cannot be empty.")
 
-    mode = os.getenv("AI_MODE", "hybrid").lower()
+    errors = []
 
-    if mode == "cloud":
-        return cloud_reply(message)
-
-    if mode == "local":
-        return local_reply(message)
-
-    if mode == "hybrid":
-        errors = []
-
-        try:
-            return cloud_reply(message)
-        except Exception as error:
-            errors.append("Cloud: " + str(error))
+    for provider in PROVIDERS:
+        if not all([
+            provider["url"],
+            provider["key"],
+            provider["model"]
+        ]):
+            continue
 
         try:
-            return local_reply(message)
+            response = requests.post(
+                provider["url"],
+                headers={
+                    "Authorization": "Bearer " + provider["key"],
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "model": provider["model"],
+                    "messages": [
+                        {"role": "user", "content": message}
+                    ]
+                },
+                timeout=TIMEOUT
+            )
+
+            response.raise_for_status()
+            data = response.json()
+
+            reply = data["choices"][0]["message"]["content"]
+
+            if not isinstance(reply, str) or not reply.strip():
+                raise ValueError("Empty AI response")
+
+            return reply.strip()
+
         except Exception as error:
-            errors.append("Local: " + str(error))
+            errors.append(
+                provider["name"] + ": " + str(error)[:200]
+            )
 
-        raise RuntimeError(
-            "No AI engine available. " + " | ".join(errors)
-        )
-
-    raise ValueError("Invalid AI_MODE configuration.")
-
-def cloud_reply(message):
-    raise RuntimeError("Cloud AI model is not connected.")
-
-def local_reply(message):
-    raise RuntimeError("Local AI model is not connected.")
+    raise RuntimeError(
+        "No AI provider available. " + " | ".join(errors)
+    )
