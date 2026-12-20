@@ -26,6 +26,24 @@ def health():
         "ai_engine": "check_required"
     })
 
+@app.route("/database-test", methods=["POST"])
+def database_test():
+    try:
+        save_conversation(
+            "RAY database test",
+            "Database connection successful"
+        )
+        return jsonify({
+            "database": "working",
+            "saved": True
+        })
+    except Exception:
+        app.logger.exception("Database test failed")
+        return jsonify({
+            "database": "error",
+            "saved": False
+        }), 500
+        
 @app.route("/chat", methods=["POST"])
 def chat():
     data = request.get_json(silent=True) or {}
