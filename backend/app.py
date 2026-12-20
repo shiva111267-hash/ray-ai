@@ -3,6 +3,7 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from ai_router import get_ai_reply
 from database import initialize_database, save_conversation
+import os
 
 app = Flask(__name__)
 CORS(app)
