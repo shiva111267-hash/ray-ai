@@ -200,6 +200,25 @@ def handle_large_file(error):
     }), 413
 
 
+@app.route("/storage/files", methods=["GET"])
+def storage_files():
+
+    if not require_api_key():
+        return jsonify({"error": "Unauthorized"}), 401
+
+    try:
+        files = get_files()
+
+        return jsonify({
+            "status": "success",
+            "total": len(files),
+            "files": files
+        })
+
+    except Exception:
+        app.logger.exception("File listing failed")
+        return jsonify({"error": "Could not list files"}), 500
+        
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
