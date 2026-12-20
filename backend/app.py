@@ -200,24 +200,43 @@ def handle_large_file(error):
     }), 413
 
 
-@app.route("/storage/files", methods=["GET"])
-def storage_files():
+
+@app.route("/storage/upload", methods=["POST"])
+def storage_upload():
 
     if not require_api_key():
         return jsonify({"error": "Unauthorized"}), 401
 
+    uploaded_file = request.files.get("file")
+
+    if not uploaded_file:
+        return jsonify({"error": "File required"}), 400
+
+    result = None
+
     try:
-        files = get_files()
+        result = save_file(uploaded_file)
+
+        save_file_metadata(
+            result["file_id"],
+            result["filename"],
+            result["category"],
+            result["size_bytes"]
+        )
 
         return jsonify({
             "status": "success",
-            "total": len(files),
-            "files": files
-        })
+            "storage": "RAY CLOUD",
+            "file": result
+        }), 201
+
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
 
     except Exception:
-        app.logger.exception("File listing failed")
-        return jsonify({"error": "Could not list files"}), 500
+        app.logger.exception("File upload failed")
+        return jsonify({"error": "Upload failed"}), 500
+
         
 if __name__ == "__main__":
     app.run(
