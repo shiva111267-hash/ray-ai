@@ -2,24 +2,28 @@
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from ai_router import get_ai_reply
+from database import initialize_database, save_conversation
 
 app = Flask(__name__)
 CORS(app)
+
+initialize_database()
 
 @app.route("/")
 def home():
     return jsonify({
         "project": "RAY AI",
-        "version": "3.0",
+        "version": "3.2",
         "status": "Backend Online",
-        "brain": "Hybrid Router"
+        "brain": "RAY Own Cloud Brain"
     })
 
 @app.route("/health")
 def health():
     return jsonify({
         "status": "healthy",
-        "ai_brain": "hybrid_router_ready"
+        "database": "initialized",
+        "ai_engine": "check_required"
     })
 
 @app.route("/chat", methods=["POST"])
@@ -32,15 +36,18 @@ def chat():
 
     try:
         reply = get_ai_reply(message)
+        save_conversation(message, reply)
+
         return jsonify({
             "project": "RAY AI",
-            "version": "3.0",
+            "version": "3.2",
             "reply": reply
         })
+
     except Exception:
         app.logger.exception("AI request failed")
         return jsonify({
-            "error": "AI engine is not connected yet."
+            "error": "AI engine or database unavailable."
         }), 503
 
 if __name__ == "__main__":
