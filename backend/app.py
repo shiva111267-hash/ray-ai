@@ -78,6 +78,8 @@ def memory():
         
 @app.route("/chat", methods=["POST"])
 def chat():
+    if not require_api_key():
+        return jsonify({"error": "Unauthorized"}), 401
     data = request.get_json(silent=True) or {}
     message = data.get("message", "").strip()
 
