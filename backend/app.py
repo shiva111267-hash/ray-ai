@@ -37,6 +37,9 @@ def health():
 
 @app.route("/database-test", methods=["POST"])
 def database_test():
+    if not require_api_key():
+        return jsonify({"error": "Unauthorized"}), 401
+
     try:
         save_conversation(
             "RAY database test",
