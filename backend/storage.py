@@ -66,7 +66,6 @@ except Exception:
         "size_bytes": destination.stat().st_size
     }
 
-
 def get_storage_status():
     initialize_storage()
 
