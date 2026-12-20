@@ -4,9 +4,10 @@ from flask_cors import CORS
 from ai_router import get_ai_reply
 from database import initialize_database, save_conversation
 import os
-from storage import initialize_storage, get_storage_status
+from storage import initialize_storage, get_storage_status, save_file
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 21 * 1024 * 1024
 def require_api_key():
     expected_key = os.getenv("RAY_API_KEY")
     provided_key = request.headers.get("Authorization", "")
@@ -103,6 +104,30 @@ def chat():
         return jsonify({
             "error": "AI engine or database unavailable."
         }), 503
+@app.route("/storage/upload", methods=["POST"])
+def storage_upload():
+    if not require_api_key():
+        return jsonify({"error": "Unauthorized"}), 401
 
+    uploaded_file = request.files.get("file")
+
+    if not uploaded_file:
+        return jsonify({"error": "File required"}), 400
+
+    try:
+        result = save_file(uploaded_file)
+
+        return jsonify({
+            "status": "success",
+            "storage": "RAY CLOUD",
+            "file": result
+        }), 201
+
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    except Exception:
+        app.logger.exception("File upload failed")
+        return jsonify({"error": "Upload failed"}), 500
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=10000)
