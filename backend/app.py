@@ -3,7 +3,7 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from ai_router import get_ai_reply
 from database import initialize_database, save_conversation
-import os
+import os from storage import initialize_storage, get_storage_status
 
 app = Flask(__name__)
 def require_api_key():
@@ -17,6 +17,7 @@ def require_api_key():
 CORS(app)
 
 initialize_database()
+initialize_storage()
 
 @app.route("/")
 def home():
