@@ -6,6 +6,14 @@ from database import initialize_database, save_conversation
 import os
 
 app = Flask(__name__)
+def require_api_key():
+    expected_key = os.getenv("RAY_API_KEY")
+    provided_key = request.headers.get("Authorization", "")
+
+    if not expected_key:
+        return False
+
+    return provided_key == f"Bearer {expected_key}"
 CORS(app)
 
 initialize_database()
