@@ -84,3 +84,24 @@ def delete_file_metadata(file_id):
         )
 
         return cursor.rowcount > 0
+
+
+def search_conversations(query, limit=100):
+    query = query.strip()
+
+    if not query:
+        return []
+
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT * FROM conversations
+            WHERE message LIKE ? OR reply LIKE ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (f"%{query}%", f"%{query}%", limit)
+        ).fetchall()
+
+        return [dict(row) for row in rows]
+        
