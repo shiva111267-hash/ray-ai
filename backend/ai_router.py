@@ -4,50 +4,59 @@ import requests
 
 TIMEOUT = 30
 
-PROVIDERS = [
-    {
-        "name": "provider_a",
-        "url": os.getenv("AI_PROVIDER_A_URL"),
-        "key": os.getenv("AI_PROVIDER_A_KEY"),
-        "model": os.getenv("AI_PROVIDER_A_MODEL"),
-    },
-    {
-        "name": "provider_b",
-        "url": os.getenv("AI_PROVIDER_B_URL"),
-        "key": os.getenv("AI_PROVIDER_B_KEY"),
-        "model": os.getenv("AI_PROVIDER_B_MODEL"),
-    },
-    {
-        "name": "provider_c",
-        "url": os.getenv("AI_PROVIDER_C_URL"),
-        "key": os.getenv("AI_PROVIDER_C_KEY"),
-        "model": os.getenv("AI_PROVIDER_C_MODEL"),
-    },
-]
+
+def get_providers():
+    return [
+        {
+            "name": "provider_a",
+            "url": os.getenv("AI_PROVIDER_A_URL"),
+            "key": os.getenv("AI_PROVIDER_A_KEY"),
+            "model": os.getenv("AI_PROVIDER_A_MODEL")
+        },
+        {
+            "name": "provider_b",
+            "url": os.getenv("AI_PROVIDER_B_URL"),
+            "key": os.getenv("AI_PROVIDER_B_KEY"),
+            "model": os.getenv("AI_PROVIDER_B_MODEL")
+        },
+        {
+            "name": "provider_c",
+            "url": os.getenv("AI_PROVIDER_C_URL"),
+            "key": os.getenv("AI_PROVIDER_C_KEY"),
+            "model": os.getenv("AI_PROVIDER_C_MODEL")
+        }
+    ]
 
 
 def get_engine_status():
+    providers = get_providers()
+
     configured = [
-        p["name"] for p in PROVIDERS
-        if p["url"] and p["key"] and p["model"]
+        provider["name"]
+        for provider in providers
+        if all([
+            provider["url"],
+            provider["key"],
+            provider["model"]
+        ])
     ]
 
     return {
         "mode": "automatic_multi_provider",
         "configured_providers": configured,
-        "real_ai_connected": bool(configured)
+        "configured_count": len(configured),
+        "real_ai_connected": False,
+        "verification": "not_tested"
     }
 
 
 def get_ai_reply(message):
-    message = message.strip()
-
-    if not message:
-        raise ValueError("Message cannot be empty.")
+    if not isinstance(message, str) or not message.strip():
+        raise ValueError("Message cannot be empty")
 
     errors = []
 
-    for provider in PROVIDERS:
+    for provider in get_providers():
         if not all([
             provider["url"],
             provider["key"],
@@ -65,7 +74,10 @@ def get_ai_reply(message):
                 json={
                     "model": provider["model"],
                     "messages": [
-                        {"role": "user", "content": message}
+                        {
+                            "role": "user",
+                            "content": message
+                        }
                     ]
                 },
                 timeout=TIMEOUT
@@ -83,7 +95,8 @@ def get_ai_reply(message):
 
         except Exception as error:
             errors.append(
-                provider["name"] + ": " + str(error)[:200]
+                provider["name"] + ": "
+                + type(error).__name__
             )
 
     raise RuntimeError(
