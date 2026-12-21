@@ -105,3 +105,20 @@ def search_conversations(query, limit=100):
 
         return [dict(row) for row in rows]
         
+
+def get_memory_stats():
+    with get_connection() as connection:
+
+        conversation_count = connection.execute(
+            "SELECT COUNT(*) FROM conversations"
+        ).fetchone()[0]
+
+        file_count = connection.execute(
+            "SELECT COUNT(*) FROM files"
+        ).fetchone()[0]
+
+        return {
+            "total_conversations": conversation_count,
+            "total_files": file_count
+        }
+        
