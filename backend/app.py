@@ -10,6 +10,7 @@ from database import (
     initialize_database,
     save_conversation,
     get_conversations,
+    search_conversations,
     save_file_metadata,
     get_files
 )
