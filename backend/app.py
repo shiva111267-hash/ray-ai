@@ -167,6 +167,7 @@ def memory():
 # AI CHAT
 # -------------------------
 
+
 @app.route("/chat", methods=["POST"])
 def chat():
 
@@ -188,12 +189,36 @@ def chat():
         return jsonify({"error": "Message too long"}), 400
 
     try:
-        reply = get_ai_reply(message)
+        history = get_conversations(limit=5)
+        history.reverse()
+
+        context = ""
+
+        for item in history:
+            context += (
+                "\nPrevious user: "
+                + item["message"][:2000]
+                + "\nPrevious assistant: "
+                + item["reply"][:2000]
+                + "\n"
+            )
+
+        prompt = (
+            "Use the following previous conversation only when "
+            "relevant to the user's new message.\n"
+            + context
+            + "\nCurrent user message:\n"
+            + message
+        )
+
+        reply = get_ai_reply(prompt)
+
         save_conversation(message, reply)
 
         return jsonify({
             "project": "RAY AI",
-            "version": "7.0",
+            "version": "10.0",
+            "memory_context": len(history),
             "reply": reply
         })
 
@@ -202,6 +227,7 @@ def chat():
         return jsonify({
             "error": "AI engine or database unavailable"
         }), 503
+
 
 
 # -------------------------
