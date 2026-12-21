@@ -8,7 +8,7 @@ BASE_DIR = Path(__file__).resolve().parent
 
 STORAGE_DIR = Path(
     os.getenv("RAY_STORAGE_DIR", BASE_DIR / "ray_storage")
-)
+).resolve()
 
 MAX_FILE_SIZE = 20 * 1024 * 1024
 
@@ -29,18 +29,20 @@ def save_file(file):
     file_id = str(uuid.uuid4())
     extension = Path(original_name).suffix[:15]
 
-    category = Path(original_name).suffix.lower().lstrip(".")
-    if not category:
-        category = "other"
+    category = extension.lower().lstrip(".") or "other"
 
-    folder = STORAGE_DIR / category
+    folder = (STORAGE_DIR / category).resolve()
+
+    if not folder.is_relative_to(STORAGE_DIR):
+        raise ValueError("Invalid file category")
+
     folder.mkdir(parents=True, exist_ok=True)
 
     destination = folder / (file_id + extension)
     size = 0
 
     try:
-        with destination.open("wb") as output:
+        with destination.open("xb") as output:
             while True:
                 chunk = file.stream.read(1024 * 1024)
 
@@ -64,6 +66,32 @@ def save_file(file):
         "category": category,
         "size_bytes": size
     }
+
+
+def delete_saved_file(file_id, category, filename):
+    try:
+        uuid.UUID(file_id)
+    except (ValueError, TypeError):
+        raise ValueError("Invalid file ID")
+
+    safe_name = secure_filename(filename)
+
+    if not safe_name:
+        raise ValueError("Invalid filename")
+
+    extension = Path(safe_name).suffix[:15]
+    expected_category = extension.lower().lstrip(".") or "other"
+
+    if category != expected_category:
+        raise ValueError("Invalid file category")
+
+    folder = (STORAGE_DIR / category).resolve()
+
+    if not folder.is_relative_to(STORAGE_DIR):
+        raise ValueError("Invalid storage path")
+
+    destination = folder / (file_id + extension)
+    destination.unlink(missing_ok=True)
 
 
 def get_storage_status():
