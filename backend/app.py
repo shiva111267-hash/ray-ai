@@ -108,6 +108,48 @@ def database_test():
 # AI MEMORY
 # -------------------------
 
+@app.route("/memory/search", methods=["GET"])
+def memory_search():
+
+    if not require_api_key():
+        return jsonify({"error": "Unauthorized"}), 401
+
+    query = request.args.get("q", "").strip()
+
+    if not query:
+        return jsonify({"error": "Search query required"}), 400
+
+    if len(query) > 200:
+        return jsonify({"error": "Search query too long"}), 400
+
+    try:
+        conversations = get_conversations(limit=100)
+
+        results = []
+
+        for item in conversations:
+            message = item.get("message", "")
+            reply = item.get("reply", "")
+
+            if (
+                query.casefold() in message.casefold()
+                or query.casefold() in reply.casefold()
+            ):
+                results.append(item)
+
+        return jsonify({
+            "status": "success",
+            "query": query,
+            "total": len(results),
+            "results": results
+        })
+
+    except Exception:
+        app.logger.exception("Memory search failed")
+        return jsonify({
+            "error": "Memory search unavailable"
+        }), 500
+
 @app.route("/memory", methods=["GET"])
 def memory():
 
