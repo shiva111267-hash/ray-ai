@@ -109,6 +109,7 @@ def database_test():
 # AI MEMORY
 # -------------------------
 
+
 @app.route("/memory/search", methods=["GET"])
 def memory_search():
 
@@ -124,19 +125,7 @@ def memory_search():
         return jsonify({"error": "Search query too long"}), 400
 
     try:
-        conversations = get_conversations(limit=100)
-
-        results = []
-
-        for item in conversations:
-            message = item.get("message", "")
-            reply = item.get("reply", "")
-
-            if (
-                query.casefold() in message.casefold()
-                or query.casefold() in reply.casefold()
-            ):
-                results.append(item)
+        results = search_conversations(query)
 
         return jsonify({
             "status": "success",
@@ -150,6 +139,7 @@ def memory_search():
         return jsonify({
             "error": "Memory search unavailable"
         }), 500
+
 
 @app.route("/memory", methods=["GET"])
 def memory():
